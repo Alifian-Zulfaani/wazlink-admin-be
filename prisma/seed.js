@@ -1,4 +1,6 @@
 import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs"; // Import bcrypt
+
 const prisma = new PrismaClient();
 
 async function main() {
@@ -27,7 +29,19 @@ async function main() {
     });
   }
 
-  console.log("Seeding finished.");
+  // Buat Akun Admin Default
+  const hashedPassword = await bcrypt.hash("admin123", 10); // Password: admin123
+  await prisma.admin.upsert({
+    where: { username: "admin" },
+    update: {},
+    create: {
+      username: "admin",
+      password: hashedPassword,
+      name: "Super Admin WazLink",
+    },
+  });
+
+  console.log("Seeding finished. Admin created (user: admin, pass: admin123)");
 }
 
 main()

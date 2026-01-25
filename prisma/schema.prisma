@@ -11,13 +11,13 @@ datasource db {
 
 // Model User (Pengguna WazLink)
 model User {
-  id        Int           @id @default(autoincrement())
+  id        Int      @id @default(autoincrement())
   name      String
-  email     String        @unique
+  email     String   @unique
   phone     String
-  status    String        @default("ACTIVE") // ACTIVE, INACTIVE
-  createdAt DateTime      @default(now())
-  
+  status    String   @default("ACTIVE") // ACTIVE, INACTIVE
+  createdAt DateTime @default(now())
+
   transactions Transaction[]
 }
 
@@ -27,8 +27,16 @@ model Transaction {
   amount      Float
   paymentDate DateTime @default(now())
   status      String   @default("PENDING") // PENDING, APPROVED, REJECTED
-  proofImage  String?  // URL atau nama file bukti transfer
-  
-  userId      Int
-  user        User     @relation(fields: [userId], references: [id])
+  proofImage  String? // URL atau nama file bukti transfer
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+}
+
+// Tambahkan model Admin di bawah User/Transaction
+model Admin {
+  id       Int    @id @default(autoincrement())
+  username String @unique
+  password String // Akan disimpan dalam bentuk hash (terenkripsi)
+  name     String
 }
