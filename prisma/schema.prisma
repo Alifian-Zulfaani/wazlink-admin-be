@@ -1,0 +1,34 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Model User (Pengguna WazLink)
+model User {
+  id        Int           @id @default(autoincrement())
+  name      String
+  email     String        @unique
+  phone     String
+  status    String        @default("ACTIVE") // ACTIVE, INACTIVE
+  createdAt DateTime      @default(now())
+  
+  transactions Transaction[]
+}
+
+// Model Transaction (Pembayaran Manual)
+model Transaction {
+  id          Int      @id @default(autoincrement())
+  amount      Float
+  paymentDate DateTime @default(now())
+  status      String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  proofImage  String?  // URL atau nama file bukti transfer
+  
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id])
+}
