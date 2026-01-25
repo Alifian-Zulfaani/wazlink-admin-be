@@ -1,7 +1,7 @@
 import express from "express";
 import * as adminController from "../controllers/adminController.js";
-import * as authController from "../controllers/authController.js"; // Import baru
-import { authenticateToken } from "../middlewares/authMiddleware.js"; // Import baru
+import * as authController from "../controllers/authController.js";
+import { authenticateToken } from "../middlewares/authMiddleware.js";
 
 const router = express.Router();
 

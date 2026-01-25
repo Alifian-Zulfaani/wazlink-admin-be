@@ -1,6 +1,6 @@
 import express from "express";
-import path from "path"; // Tambah ini
-import { fileURLToPath } from "url"; // Tambah ini untuk ES Modules
+import path from "path";
+import { fileURLToPath } from "url";
 import cors from "cors";
 import morgan from "morgan";
 import dotenv from "dotenv";
@@ -15,9 +15,9 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Middleware
-app.use(cors()); // Allow Frontend Vue nanti
+app.use(cors());
 app.use(express.json());
-app.use(morgan("dev")); // Logger request
+app.use(morgan("dev"));
 
 // Akses via: http://localhost:3000/uploads/nama-file.jpg
 app.use("/uploads", express.static(path.join(__dirname, "../public/uploads")));

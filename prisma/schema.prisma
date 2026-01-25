@@ -1,5 +1,3 @@
-// prisma/schema.prisma
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -9,7 +7,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Model User (Pengguna WazLink)
+// Model User
 model User {
   id        Int      @id @default(autoincrement())
   name      String
@@ -21,7 +19,7 @@ model User {
   transactions Transaction[]
 }
 
-// Model Transaction (Pembayaran Manual)
+// Model Transaction
 model Transaction {
   id          Int      @id @default(autoincrement())
   amount      Float
@@ -33,7 +31,7 @@ model Transaction {
   user   User @relation(fields: [userId], references: [id])
 }
 
-// Tambahkan model Admin di bawah User/Transaction
+// Model Admin
 model Admin {
   id       Int    @id @default(autoincrement())
   username String @unique

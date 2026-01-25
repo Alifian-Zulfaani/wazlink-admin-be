@@ -1,12 +1,12 @@
 import { PrismaClient } from "@prisma/client";
-import bcrypt from "bcryptjs"; // Import bcrypt
+import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log("Seeding database...");
 
-  // Buat 10 User Dummy
+  // 10 User Dummy
   for (let i = 1; i <= 10; i++) {
     const user = await prisma.user.create({
       data: {
@@ -17,8 +17,7 @@ async function main() {
       },
     });
 
-    // Buat Transaksi Dummy untuk setiap user
-    // Ada yang pending, approved, rejected
+    // Transaksi Dummy untuk setiap user
     await prisma.transaction.create({
       data: {
         userId: user.id,
@@ -29,8 +28,8 @@ async function main() {
     });
   }
 
-  // Buat Akun Admin Default
-  const hashedPassword = await bcrypt.hash("admin123", 10); // Password: admin123
+  // Akun Admin Default
+  const hashedPassword = await bcrypt.hash("admin123", 10);
   await prisma.admin.upsert({
     where: { username: "admin" },
     update: {},
