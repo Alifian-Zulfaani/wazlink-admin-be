@@ -10,5 +10,7 @@ router.get("/dashboard/stats", adminController.getDashboardStats);
 router.get("/transactions", adminController.getTransactions);
 router.patch("/transactions/:id/status", adminController.updateTransaction);
 router.get("/users", adminController.getUsers);
+router.get("/users/:id", adminController.getUserDetail);
+router.patch("/users/:id/status", adminController.updateUserStatus);
 
 export default router;

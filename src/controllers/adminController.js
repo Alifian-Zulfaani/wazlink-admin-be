@@ -24,3 +24,16 @@ export const getUsers = asyncHandler(async (req, res) => {
   const users = await adminService.getAllUsers();
   return successResponse(res, "Users retrieved", users);
 });
+
+export const getUserDetail = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const user = await adminService.getUserById(id);
+  return successResponse(res, "User retrieved", user);
+});
+
+export const updateUserStatus = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body ?? {};
+  const updated = await adminService.updateUserStatus(id, status);
+  return successResponse(res, "User status updated", updated);
+});

@@ -10,3 +10,5 @@ export const USER_STATUS = Object.freeze({
   ACTIVE: "ACTIVE",
   INACTIVE: "INACTIVE",
 });
+
+export const VALID_USER_STATUSES = Object.values(USER_STATUS);
