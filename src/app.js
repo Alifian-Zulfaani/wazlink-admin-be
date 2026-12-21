@@ -2,34 +2,43 @@ import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
 import cors from "cors";
+import helmet from "helmet";
 import morgan from "morgan";
-import dotenv from "dotenv";
-import apiRoutes from "./routes/api.js";
-
-dotenv.config();
+import { env } from "./config/env.js";
+import apiRoutes from "./routes/index.js";
+import { errorHandler, notFoundHandler } from "./middlewares/errorMiddleware.js";
+import { successResponse } from "./utils/response.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = process.env.PORT || 3000;
 
-// Middleware
-app.use(cors());
+// Security & Global Middlewares
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  })
+);
+app.use(cors({ origin: env.corsOrigin }));
 app.use(express.json());
 app.use(morgan("dev"));
 
-// Akses via: http://localhost:3000/uploads/nama-file.jpg
+// Static Uploads (e.g. http://localhost:3000/uploads/dummy-proof.jpeg)
 app.use("/uploads", express.static(path.join(__dirname, "../public/uploads")));
-
-// Routes
-app.use("/api/v1", apiRoutes);
 
 // Health Check
 app.get("/", (req, res) => {
-  res.json({ message: "WazLink Admin API is running 🚀" });
+  return successResponse(res, "WazLink Admin API is running");
 });
 
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+// API Routes
+app.use("/api/v1", apiRoutes);
+
+// Error Handling
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+app.listen(env.port, () => {
+  console.log(`Server running on http://localhost:${env.port}`);
 });

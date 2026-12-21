@@ -1,15 +1,10 @@
 import express from "express";
 import * as adminController from "../controllers/adminController.js";
-import * as authController from "../controllers/authController.js";
 import { authenticateToken } from "../middlewares/authMiddleware.js";
 
 const router = express.Router();
 
-// Public Route
-router.post("/auth/login", authController.login);
-
-// Protected Routes (Harus Login)
-router.use(authenticateToken); // Semua route di bawah baris ini butuh token
+router.use(authenticateToken);
 
 router.get("/dashboard/stats", adminController.getDashboardStats);
 router.get("/transactions", adminController.getTransactions);

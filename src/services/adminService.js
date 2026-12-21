@@ -1,45 +1,58 @@
-import { PrismaClient } from "@prisma/client";
-const prisma = new PrismaClient();
+import { prisma } from "../config/prisma.js";
+import { TRANSACTION_STATUS, VALID_TRANSACTION_STATUSES } from "../constants/status.js";
+import { AppError } from "../utils/appError.js";
 
-// Get Dashboard Stats (Ringkasan)
 export const getStats = async () => {
-  const totalUsers = await prisma.user.count();
-  const pendingTransactions = await prisma.transaction.count({
-    where: { status: "PENDING" },
-  });
-  const totalRevenue = await prisma.transaction.aggregate({
-    where: { status: "APPROVED" },
-    _sum: { amount: true },
-  });
+  const [totalUsers, pendingTransactions, revenueAgg] = await Promise.all([
+    prisma.user.count(),
+    prisma.transaction.count({
+      where: { status: TRANSACTION_STATUS.PENDING },
+    }),
+    prisma.transaction.aggregate({
+      where: { status: TRANSACTION_STATUS.APPROVED },
+      _sum: { amount: true },
+    }),
+  ]);
 
   return {
     totalUsers,
     pendingTransactions,
-    totalRevenue: totalRevenue._sum.amount || 0,
+    totalRevenue: revenueAgg._sum.amount || 0,
   };
 };
 
-// Get All Transactions (dengan filter status opsional)
 export const getAllTransactions = async (status) => {
+  if (status && !VALID_TRANSACTION_STATUSES.includes(status)) {
+    throw new AppError("Invalid transaction status filter", 400);
+  }
+
   const where = status ? { status } : {};
-  return await prisma.transaction.findMany({
+  return prisma.transaction.findMany({
     where,
-    include: { user: true }, // Include data user (Join)
+    include: { user: true },
     orderBy: { paymentDate: "desc" },
   });
 };
 
-// Update Transaction Status (Approve/Reject)
 export const updateTransactionStatus = async (id, status) => {
-  return await prisma.transaction.update({
-    where: { id: parseInt(id) },
+  const transactionId = Number(id);
+  if (!Number.isInteger(transactionId) || transactionId <= 0) {
+    throw new AppError("Invalid transaction ID", 400);
+  }
+
+  if (!VALID_TRANSACTION_STATUSES.includes(status)) {
+    throw new AppError("Invalid status", 400);
+  }
+
+  return prisma.transaction.update({
+    where: { id: transactionId },
     data: { status },
+    include: { user: true },
   });
 };
 
-// Get All Users
 export const getAllUsers = async () => {
-  return await prisma.user.findMany({
+  return prisma.user.findMany({
     orderBy: { createdAt: "desc" },
     include: { _count: { select: { transactions: true } } },
   });

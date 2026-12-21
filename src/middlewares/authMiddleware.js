@@ -1,16 +1,19 @@
 import jwt from "jsonwebtoken";
+import { env } from "../config/env.js";
 import { errorResponse } from "../utils/response.js";
 
-const JWT_SECRET = process.env.JWT_SECRET || "rahasia_negara_api";
-
 export const authenticateToken = (req, res, next) => {
-  const authHeader = req.headers["authorization"];
-  const token = authHeader && authHeader.split(" ")[1]; // Format: "Bearer TOKEN"
+  const authHeader = req.headers.authorization;
+  const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
 
-  if (!token) return errorResponse(res, "Access denied", 401);
+  if (!token) {
+    return errorResponse(res, "Access denied", 401);
+  }
 
-  jwt.verify(token, JWT_SECRET, (err, user) => {
-    if (err) return errorResponse(res, "Invalid token", 403);
+  jwt.verify(token, env.jwtSecret, (err, user) => {
+    if (err) {
+      return errorResponse(res, "Invalid token", 403);
+    }
     req.user = user;
     next();
   });
