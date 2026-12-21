@@ -33,8 +33,9 @@ model Transaction {
 
 // Model Admin
 model Admin {
-  id       Int    @id @default(autoincrement())
-  username String @unique
-  password String // Akan disimpan dalam bentuk hash (terenkripsi)
-  name     String
+  id           Int    @id @default(autoincrement())
+  username     String @unique
+  password     String // Akan disimpan dalam bentuk hash (terenkripsi)
+  name         String
+  tokenVersion Int    @default(0)
 }

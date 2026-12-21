@@ -1,6 +1,4 @@
 import express from "express";
-import path from "path";
-import { fileURLToPath } from "url";
 import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
@@ -9,10 +7,12 @@ import apiRoutes from "./routes/index.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorMiddleware.js";
 import { successResponse } from "./utils/response.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 const app = express();
+
+const corsOrigins = env.corsOrigin
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 // Security & Global Middlewares
 app.use(
@@ -20,12 +20,13 @@ app.use(
     crossOriginResourcePolicy: { policy: "cross-origin" },
   })
 );
-app.use(cors({ origin: env.corsOrigin }));
-app.use(express.json());
+app.use(
+  cors({
+    origin: corsOrigins.length === 1 ? corsOrigins[0] : corsOrigins,
+  })
+);
+app.use(express.json({ limit: "100kb" }));
 app.use(morgan("dev"));
-
-// Static Uploads (e.g. http://localhost:3000/uploads/dummy-proof.jpeg)
-app.use("/uploads", express.static(path.join(__dirname, "../public/uploads")));
 
 // Health Check
 app.get("/", (req, res) => {

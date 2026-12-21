@@ -1,20 +1,7 @@
 import { prisma } from "../config/prisma.js";
 import { env } from "../config/env.js";
-import {
-  TRANSACTION_STATUS,
-  USER_STATUS,
-  VALID_TRANSACTION_STATUSES,
-  VALID_USER_STATUSES,
-} from "../constants/status.js";
+import { TRANSACTION_STATUS, USER_STATUS } from "../constants/status.js";
 import { AppError } from "../utils/appError.js";
-
-const parsePositiveId = (id, label = "ID") => {
-  const parsed = Number(id);
-  if (!Number.isInteger(parsed) || parsed <= 0) {
-    throw new AppError(`Invalid ${label}`, 400);
-  }
-  return parsed;
-};
 
 export const getStats = async () => {
   const now = new Date();
@@ -79,9 +66,8 @@ export const getStats = async () => {
       : 0;
 
   const monthlyTarget = env.monthlyTarget;
-  const progressBase = revenueThisMonth > 0 ? revenueThisMonth : totalRevenue;
   const monthlyTargetProgress =
-    monthlyTarget > 0 ? Math.min(100, Math.round((progressBase / monthlyTarget) * 100)) : 0;
+    monthlyTarget > 0 ? Math.min(100, Math.round((revenueThisMonth / monthlyTarget) * 100)) : 0;
 
   return {
     totalUsers,
@@ -103,10 +89,6 @@ export const getStats = async () => {
 };
 
 export const getAllTransactions = async (status) => {
-  if (status && !VALID_TRANSACTION_STATUSES.includes(status)) {
-    throw new AppError("Invalid transaction status filter", 400);
-  }
-
   const where = status ? { status } : {};
   return prisma.transaction.findMany({
     where,
@@ -116,14 +98,8 @@ export const getAllTransactions = async (status) => {
 };
 
 export const updateTransactionStatus = async (id, status) => {
-  const transactionId = parsePositiveId(id, "transaction ID");
-
-  if (!VALID_TRANSACTION_STATUSES.includes(status)) {
-    throw new AppError("Invalid status", 400);
-  }
-
   return prisma.transaction.update({
-    where: { id: transactionId },
+    where: { id },
     data: { status },
     include: { user: true },
   });
@@ -137,9 +113,8 @@ export const getAllUsers = async () => {
 };
 
 export const getUserById = async (id) => {
-  const userId = parsePositiveId(id, "user ID");
   const user = await prisma.user.findUnique({
-    where: { id: userId },
+    where: { id },
     include: {
       transactions: {
         orderBy: { paymentDate: "desc" },
@@ -156,14 +131,8 @@ export const getUserById = async (id) => {
 };
 
 export const updateUserStatus = async (id, status) => {
-  const userId = parsePositiveId(id, "user ID");
-
-  if (!VALID_USER_STATUSES.includes(status)) {
-    throw new AppError("Invalid user status", 400);
-  }
-
   return prisma.user.update({
-    where: { id: userId },
+    where: { id },
     data: { status },
     include: { _count: { select: { transactions: true } } },
   });
