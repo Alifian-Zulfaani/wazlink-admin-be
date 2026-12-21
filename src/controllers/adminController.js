@@ -23,8 +23,11 @@ export const getTransactions = asyncHandler(async (req, res) => {
 
 export const updateTransaction = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { status } = req.body;
-  const updated = await adminService.updateTransactionStatus(id, status);
+  const { status, rejectionReason } = req.body;
+  const updated = await adminService.updateTransactionStatus(id, status, {
+    adminId: req.user.id,
+    rejectionReason,
+  });
   return successResponse(res, "Transaction status updated", updated);
 });
 

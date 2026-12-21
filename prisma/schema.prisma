@@ -21,14 +21,19 @@ model User {
 
 // Model Transaction
 model Transaction {
-  id          Int      @id @default(autoincrement())
-  amount      Float
-  paymentDate DateTime @default(now())
-  status      String   @default("PENDING") // PENDING, APPROVED, REJECTED
-  proofImage  String? // URL atau nama file bukti transfer
+  id              Int       @id @default(autoincrement())
+  amount          Float
+  paymentDate     DateTime  @default(now())
+  status          String    @default("PENDING") // PENDING, APPROVED, REJECTED
+  proofImage      String?   // URL atau nama file bukti transfer
+  rejectionReason String?
+  verifiedAt      DateTime?
 
   userId Int
   user   User @relation(fields: [userId], references: [id])
+
+  verifiedById Int?
+  verifiedBy   Admin? @relation("AdminVerifications", fields: [verifiedById], references: [id])
 }
 
 // Model Admin
@@ -38,4 +43,6 @@ model Admin {
   password     String // Akan disimpan dalam bentuk hash (terenkripsi)
   name         String
   tokenVersion Int    @default(0)
+
+  verifiedTransactions Transaction[] @relation("AdminVerifications")
 }

@@ -3,6 +3,12 @@ import { env } from "../config/env.js";
 import { TRANSACTION_STATUS, USER_STATUS } from "../constants/status.js";
 import { AppError } from "../utils/appError.js";
 
+const VERIFIER_SELECT = {
+  id: true,
+  name: true,
+  username: true,
+};
+
 export const getStats = async () => {
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -92,16 +98,40 @@ export const getAllTransactions = async (status) => {
   const where = status ? { status } : {};
   return prisma.transaction.findMany({
     where,
-    include: { user: true },
+    include: {
+      user: true,
+      verifiedBy: { select: VERIFIER_SELECT },
+    },
     orderBy: { paymentDate: "desc" },
   });
 };
 
-export const updateTransactionStatus = async (id, status) => {
+export const updateTransactionStatus = async (
+  id,
+  status,
+  { adminId, rejectionReason } = {}
+) => {
+  const existing = await prisma.transaction.findUnique({ where: { id } });
+  if (!existing) {
+    throw new AppError("Transaction not found", 404);
+  }
+
+  if (existing.status !== TRANSACTION_STATUS.PENDING) {
+    throw new AppError("Transaction has already been verified", 409);
+  }
+
   return prisma.transaction.update({
     where: { id },
-    data: { status },
-    include: { user: true },
+    data: {
+      status,
+      verifiedAt: new Date(),
+      verifiedById: adminId,
+      rejectionReason: status === TRANSACTION_STATUS.REJECTED ? rejectionReason : null,
+    },
+    include: {
+      user: true,
+      verifiedBy: { select: VERIFIER_SELECT },
+    },
   });
 };
 
@@ -118,6 +148,9 @@ export const getUserById = async (id) => {
     include: {
       transactions: {
         orderBy: { paymentDate: "desc" },
+        include: {
+          verifiedBy: { select: VERIFIER_SELECT },
+        },
       },
       _count: { select: { transactions: true } },
     },
