@@ -9,6 +9,36 @@ const VERIFIER_SELECT = {
   username: true,
 };
 
+const buildTransactionOrderBy = (sortBy, sortOrder) => {
+  switch (sortBy) {
+    case "user":
+      return { user: { name: sortOrder } };
+    case "amount":
+      return { amount: sortOrder };
+    case "status":
+      return { status: sortOrder };
+    case "paymentDate":
+    default:
+      return { paymentDate: sortOrder };
+  }
+};
+
+const buildUserOrderBy = (sortBy, sortOrder) => {
+  switch (sortBy) {
+    case "profile":
+      return { name: sortOrder };
+    case "contact":
+      return { email: sortOrder };
+    case "status":
+      return { status: sortOrder };
+    case "transactions":
+      return { transactions: { _count: sortOrder } };
+    case "createdAt":
+    default:
+      return { createdAt: sortOrder };
+  }
+};
+
 export const getStats = async () => {
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -94,15 +124,137 @@ export const getStats = async () => {
   };
 };
 
-export const getAllTransactions = async (status) => {
-  const where = status ? { status } : {};
-  return prisma.transaction.findMany({
+export const getTransactionsPaginated = async ({
+  page = 1,
+  limit = 10,
+  status,
+  search,
+  sortBy = "paymentDate",
+  sortOrder = "desc",
+} = {}) => {
+  const baseSearchWhere = search
+    ? {
+        user: {
+          OR: [{ name: { contains: search } }, { email: { contains: search } }],
+        },
+      }
+    : {};
+
+  const where = {
+    ...baseSearchWhere,
+    ...(status ? { status } : {}),
+  };
+
+  const skip = (page - 1) * limit;
+
+  const [items, total, allCount, pendingCount, approvedCount, rejectedCount] = await Promise.all([
+    prisma.transaction.findMany({
+      where,
+      include: {
+        user: true,
+        verifiedBy: { select: VERIFIER_SELECT },
+      },
+      orderBy: buildTransactionOrderBy(sortBy, sortOrder),
+      skip,
+      take: limit,
+    }),
+    prisma.transaction.count({ where }),
+    prisma.transaction.count({ where: baseSearchWhere }),
+    prisma.transaction.count({
+      where: { ...baseSearchWhere, status: TRANSACTION_STATUS.PENDING },
+    }),
+    prisma.transaction.count({
+      where: { ...baseSearchWhere, status: TRANSACTION_STATUS.APPROVED },
+    }),
+    prisma.transaction.count({
+      where: { ...baseSearchWhere, status: TRANSACTION_STATUS.REJECTED },
+    }),
+  ]);
+
+  return {
+    items,
+    meta: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+    counts: {
+      all: allCount,
+      pending: pendingCount,
+      approved: approvedCount,
+      rejected: rejectedCount,
+    },
+  };
+};
+
+export const exportTransactionsCsv = async ({ status, search } = {}) => {
+  const where = {
+    ...(status ? { status } : {}),
+    ...(search
+      ? {
+          user: {
+            OR: [{ name: { contains: search } }, { email: { contains: search } }],
+          },
+        }
+      : {}),
+  };
+
+  const transactions = await prisma.transaction.findMany({
     where,
     include: {
       user: true,
       verifiedBy: { select: VERIFIER_SELECT },
     },
     orderBy: { paymentDate: "desc" },
+  });
+
+  const escapeCsv = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+
+  const header = [
+    "ID",
+    "User",
+    "Email",
+    "Amount",
+    "Status",
+    "Payment Date",
+    "Verified By",
+    "Verified At",
+    "Rejection Reason",
+  ];
+
+  const rows = transactions.map((trx) => [
+    trx.id,
+    escapeCsv(trx.user.name),
+    escapeCsv(trx.user.email),
+    trx.amount,
+    trx.status,
+    trx.paymentDate.toISOString(),
+    escapeCsv(trx.verifiedBy?.name || ""),
+    trx.verifiedAt ? trx.verifiedAt.toISOString() : "",
+    escapeCsv(trx.rejectionReason || ""),
+  ]);
+
+  return `\uFEFF${[header.join(","), ...rows.map((r) => r.join(","))].join("\n")}`;
+};
+
+export const createTransaction = async ({ userId, amount, proofImage }) => {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) {
+    throw new AppError("User not found", 404);
+  }
+
+  return prisma.transaction.create({
+    data: {
+      userId,
+      amount,
+      status: TRANSACTION_STATUS.PENDING,
+      proofImage: proofImage || null,
+    },
+    include: {
+      user: true,
+      verifiedBy: { select: VERIFIER_SELECT },
+    },
   });
 };
 
@@ -135,11 +287,59 @@ export const updateTransactionStatus = async (
   });
 };
 
-export const getAllUsers = async () => {
-  return prisma.user.findMany({
-    orderBy: { createdAt: "desc" },
-    include: { _count: { select: { transactions: true } } },
-  });
+export const getUsersPaginated = async ({
+  page = 1,
+  limit = 10,
+  status,
+  search,
+  sortBy = "createdAt",
+  sortOrder = "desc",
+} = {}) => {
+  const baseSearchWhere = search
+    ? {
+        OR: [
+          { name: { contains: search } },
+          { email: { contains: search } },
+          { phone: { contains: search } },
+        ],
+      }
+    : {};
+
+  const where = {
+    ...baseSearchWhere,
+    ...(status ? { status } : {}),
+  };
+
+  const skip = (page - 1) * limit;
+
+  const [items, total, totalUsers, activeUsers, inactiveUsers] = await Promise.all([
+    prisma.user.findMany({
+      where,
+      orderBy: buildUserOrderBy(sortBy, sortOrder),
+      include: { _count: { select: { transactions: true } } },
+      skip,
+      take: limit,
+    }),
+    prisma.user.count({ where }),
+    prisma.user.count({ where: baseSearchWhere }),
+    prisma.user.count({ where: { ...baseSearchWhere, status: USER_STATUS.ACTIVE } }),
+    prisma.user.count({ where: { ...baseSearchWhere, status: USER_STATUS.INACTIVE } }),
+  ]);
+
+  return {
+    items,
+    meta: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+    summary: {
+      totalUsers,
+      activeUsers,
+      inactiveUsers,
+    },
+  };
 };
 
 export const getUserById = async (id) => {
@@ -163,10 +363,61 @@ export const getUserById = async (id) => {
   return user;
 };
 
+export const createUser = async ({ name, email, phone, status }) => {
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) {
+    throw new AppError("Email is already registered", 409);
+  }
+
+  return prisma.user.create({
+    data: { name, email, phone, status },
+    include: { _count: { select: { transactions: true } } },
+  });
+};
+
+export const updateUser = async (id, { name, email, phone, status }) => {
+  const existing = await prisma.user.findFirst({
+    where: {
+      email,
+      NOT: { id },
+    },
+  });
+
+  if (existing) {
+    throw new AppError("Email is already registered to another user", 409);
+  }
+
+  return prisma.user.update({
+    where: { id },
+    data: { name, email, phone, status },
+    include: { _count: { select: { transactions: true } } },
+  });
+};
+
 export const updateUserStatus = async (id, status) => {
   return prisma.user.update({
     where: { id },
     data: { status },
     include: { _count: { select: { transactions: true } } },
   });
+};
+
+export const deleteUser = async (id) => {
+  const user = await prisma.user.findUnique({
+    where: { id },
+    include: { _count: { select: { transactions: true } } },
+  });
+
+  if (!user) {
+    throw new AppError("User not found", 404);
+  }
+
+  if (user._count.transactions > 0) {
+    throw new AppError(
+      "Cannot delete user with existing transactions; deactivate the user instead",
+      409
+    );
+  }
+
+  await prisma.user.delete({ where: { id } });
 };

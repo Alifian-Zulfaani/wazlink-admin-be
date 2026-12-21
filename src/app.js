@@ -26,7 +26,10 @@ app.use(
   })
 );
 app.use(express.json({ limit: "100kb" }));
-app.use(morgan("dev"));
+
+if (env.nodeEnv !== "test") {
+  app.use(morgan("dev"));
+}
 
 // Health Check
 app.get("/", (req, res) => {
@@ -40,6 +43,4 @@ app.use("/api/v1", apiRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-app.listen(env.port, () => {
-  console.log(`Server running on http://localhost:${env.port}`);
-});
+export default app;

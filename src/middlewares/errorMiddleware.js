@@ -14,6 +14,11 @@ export const errorHandler = (err, req, res, next) => {
     return errorResponse(res, "Resource not found", 404);
   }
 
+  // Prisma unique constraint violation
+  if (err?.code === "P2002") {
+    return errorResponse(res, "Resource already exists", 409);
+  }
+
   const statusCode = err?.statusCode || 500;
   const message = err?.message || "Internal server error";
 

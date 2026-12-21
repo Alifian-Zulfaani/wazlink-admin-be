@@ -15,8 +15,12 @@ model User {
   phone     String
   status    String   @default("ACTIVE") // ACTIVE, INACTIVE
   createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
 
   transactions Transaction[]
+
+  @@index([status])
+  @@index([createdAt])
 }
 
 // Model Transaction
@@ -28,21 +32,27 @@ model Transaction {
   proofImage      String?   // URL atau nama file bukti transfer
   rejectionReason String?
   verifiedAt      DateTime?
+  updatedAt       DateTime  @default(now()) @updatedAt
 
   userId Int
   user   User @relation(fields: [userId], references: [id])
 
   verifiedById Int?
   verifiedBy   Admin? @relation("AdminVerifications", fields: [verifiedById], references: [id])
+
+  @@index([status])
+  @@index([paymentDate])
+  @@index([userId])
 }
 
 // Model Admin
 model Admin {
-  id           Int    @id @default(autoincrement())
-  username     String @unique
-  password     String // Akan disimpan dalam bentuk hash (terenkripsi)
+  id           Int      @id @default(autoincrement())
+  username     String   @unique
+  password     String   // Akan disimpan dalam bentuk hash (terenkripsi)
   name         String
-  tokenVersion Int    @default(0)
+  tokenVersion Int      @default(0)
+  updatedAt    DateTime @default(now()) @updatedAt
 
   verifiedTransactions Transaction[] @relation("AdminVerifications")
 }
